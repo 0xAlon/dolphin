@@ -128,7 +128,7 @@ class DolphinWaterHeater(CoordinatorEntity, ClimateEntity):
     @property
     def available(self):
         """Return availability."""
-        return not self._coordinator.data[self._device].shabbat
+        return super().available and not self._coordinator.data[self._device].shabbat
 
     @property
     def device_info(self) -> DeviceInfo:

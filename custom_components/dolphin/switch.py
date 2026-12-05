@@ -84,6 +84,8 @@ class DropSwitch(CoordinatorEntity, SwitchEntity):
     @property
     def available(self):
         """Return availability."""
+        if not super().available:
+            return False
         if self._coordinator.data[self._device].shabbat:
             return False
         if self._coordinator.data[self._device].power and not self._is_on:
