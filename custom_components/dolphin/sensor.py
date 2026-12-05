@@ -115,7 +115,8 @@ class EstimatedTimeSensor(CoordinatorEntity, SensorEntity):
     def available(self):
         """Return availability."""
         return (
-            self._coordinator.data[self._device].power
+            super().available
+            and self._coordinator.data[self._device].power
             and self._coordinator.data[self._device].estimatedTargetTime is not None
         )
 

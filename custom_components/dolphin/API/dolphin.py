@@ -12,6 +12,10 @@ from .models import User, Device
 _LOGGER = logging.getLogger(__name__)
 
 
+class DolphinApiError(Exception):
+    """The Dolphin API returned an error or no data."""
+
+
 class Dolphin:
     """Main class for handling connections with Dolphin."""
 
@@ -51,10 +55,19 @@ class Dolphin:
                 "email": user.email,
                 "API_Key": user.api,
             }
-            if not (
-                data := await self.request("/HA/V1/getMainScreenData.php", "POST", data)
-            ):
-                pass
+            data = await self.request("/HA/V1/getMainScreenData.php", "POST", data)
+
+            # On failure the API answers with only an error, e.g.
+            # {"Error": "wifi_timeout"} when the boiler is offline, or
+            # {"Error": "Authentication failure"}. Don't treat it as device data.
+            if not isinstance(data, dict):
+                raise DolphinApiError(
+                    f"No data from the Dolphin API for {device['deviceName']}"
+                )
+            if "Error" in data:
+                raise DolphinApiError(
+                    f"Dolphin API error for {device['deviceName']}: {data['Error']}"
+                )
 
             if self._device is None:
                 self._device = {device["deviceName"]: Device(data)}
