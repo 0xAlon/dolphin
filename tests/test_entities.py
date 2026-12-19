@@ -11,10 +11,11 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from .conftest import FIXED as FIXED_ON
-from .conftest import FIXED_WARM, HEATING, IDLE, FakeDolphin
+from .conftest import FIXED_WARM, HEATING, IDLE, TIMEOUT, FakeDolphin
 from .conftest import SABBATH as SABBATH_ON
 
 CLIMATE = "climate.home_boiler"
+WATER_HEATER = "water_heater.home_boiler"
 SHOWER_2 = "switch.ab12_cd_drop2"
 SHOWER_3 = "switch.ab12_cd_drop3"
 SABBATH = "switch.ab12_cd_sabbath_mode"
@@ -68,7 +69,6 @@ def state(hass: HomeAssistant, entity_id: str) -> str:
             {"temperature": 40},
             [("turnOnManually", 40)],
         ),
-        ({"Temperature": 40}, "set_temperature", {"temperature": 30}, []),
         (
             FIXED_WARM,
             "set_temperature",
@@ -176,10 +176,10 @@ async def test_shower_switch(
     assert state(hass, SHOWER_2) == "on"
     assert state(hass, SHOWER_3) == "off"
 
-    await hass.data["dolphin"][loaded.entry_id].async_refresh()
+    await loaded.runtime_data.async_refresh()
     await call(hass, "turn_off", SHOWER_2)
     assert api.commands[-1] == ("turnOffManually", None)
-    await hass.data["dolphin"][loaded.entry_id].async_refresh()
+    await loaded.runtime_data.async_refresh()
     assert state(hass, SHOWER_2) == "off"
     assert state(hass, SHOWER_3) == "off"
 
@@ -225,7 +225,7 @@ async def test_change_shower_switch(
     assert state(hass, SHOWER_3) == "on"
     assert hass.states.get(CLIMATE).attributes["temperature"] == 56
 
-    await hass.data["dolphin"][loaded.entry_id].async_refresh()
+    await loaded.runtime_data.async_refresh()
     assert state(hass, SHOWER_3) == "on"
     await call(hass, "turn_off", SHOWER_2)
     assert len(api.commands) == 2
@@ -239,10 +239,10 @@ async def test_failed_change_keeps_shower_switch(
 ) -> None:
     """The first switch stays on when the new target wasn't accepted."""
     await call(hass, "turn_on", SHOWER_2)
-    api.failures = {"turnOnManually": TimeoutError()}
+    api.failures = {"turnOnManually": TIMEOUT}
     with pytest.raises(HomeAssistantError, match="command to Dolphin failed"):
         await call(hass, "turn_on", SHOWER_3)
-    await hass.data["dolphin"][loaded.entry_id].async_refresh()
+    await loaded.runtime_data.async_refresh()
     assert state(hass, SHOWER_2) == "on"
     assert state(hass, SHOWER_3) == "off"
     assert hass.states.get(CLIMATE).attributes["temperature"] == 50
@@ -277,13 +277,16 @@ async def test_shower_switch_off_when_done(
     """The switch turns off when the boiler stops by itself."""
     await call(hass, "turn_on", SHOWER_2)
     api.state["Power"] = "OFF"
-    await hass.data["dolphin"][loaded.entry_id].async_refresh()
+    await loaded.runtime_data.async_refresh()
     assert state(hass, SHOWER_2) == "off"
 
 
 @pytest.mark.parametrize(
     ("boiler", "commands"),
-    [({"Temperature": 55}, []), ({"Temperature": -1}, [("turnOnManually", 50)])],
+    [
+        ({"Temperature": 50}, [("turnOnManually", 50)]),
+        ({"Temperature": -1}, [("turnOnManually", 50)]),
+    ],
 )
 async def test_shower_switch_water_temperature(
     hass: HomeAssistant,
@@ -292,7 +295,7 @@ async def test_shower_switch_water_temperature(
     boiler: dict,
     commands: list,
 ) -> None:
-    """Warm water isn't heated again, and a missing reading doesn't crash."""
+    """The same temperature and a missing reading don't block heating."""
     api.state.update(boiler)
     await start(hass, entry)
     await call(hass, "turn_on", SHOWER_2)
@@ -329,7 +332,7 @@ async def test_shower_switch_after_climate_change(
     """A target from the climate entity turns the shower switch off."""
     await call(hass, "turn_on", SHOWER_2)
     await call(hass, "set_temperature", CLIMATE, temperature=60)
-    await hass.data["dolphin"][loaded.entry_id].async_refresh()
+    await loaded.runtime_data.async_refresh()
     assert state(hass, SHOWER_2) == "off"
     assert state(hass, CLIMATE) == "heat"
 
@@ -340,7 +343,7 @@ async def test_shower_switch_stays_when_temperatures_change(
     """Dolphin may update the shower temperatures during heating."""
     await call(hass, "turn_on", SHOWER_2)
     api.state["showerTemperature"] = [{"drop": 1, "temp": 42}, {"drop": 2, "temp": 51}]
-    await hass.data["dolphin"][loaded.entry_id].async_refresh()
+    await loaded.runtime_data.async_refresh()
     assert state(hass, SHOWER_2) == "on"
 
 
@@ -352,7 +355,7 @@ async def test_lost_answer(
     api.lost_answers = {"turnOnManually"}
     with pytest.raises(HomeAssistantError, match="command to Dolphin failed"):
         await call(hass, "turn_on", SHOWER_3)
-    await hass.data["dolphin"][loaded.entry_id].async_refresh()
+    await loaded.runtime_data.async_refresh()
     await hass.async_block_till_done()
     assert state(hass, SHOWER_2) == "off"
     assert state(hass, SHOWER_3) == "on"
@@ -374,14 +377,14 @@ async def test_sabbath(
 ) -> None:
     """The other entities stay visible in Sabbath mode."""
     await call(hass, "turn_on", SABBATH)
-    await hass.data["dolphin"][loaded.entry_id].async_refresh()
+    await loaded.runtime_data.async_refresh()
     assert state(hass, SABBATH) == "on"
     assert state(hass, CLIMATE) == "off"
     assert hass.states.get(CLIMATE).attributes["current_temperature"] == 15
     assert state(hass, SHOWER_2) == "off"
 
     await call(hass, "turn_off", SABBATH)
-    await hass.data["dolphin"][loaded.entry_id].async_refresh()
+    await loaded.runtime_data.async_refresh()
     assert state(hass, CLIMATE) == "off"
     assert [name for name, _ in api.commands] == ["enableShabbat", "disableShabbat"]
 
@@ -393,6 +396,9 @@ async def test_sabbath(
         ("turn_off", CLIMATE, {}),
         ("set_hvac_mode", CLIMATE, {"hvac_mode": "heat"}),
         ("set_temperature", CLIMATE, {"temperature": 55}),
+        ("turn_on", WATER_HEATER, {}),
+        ("turn_off", WATER_HEATER, {}),
+        ("set_temperature", WATER_HEATER, {"temperature": 55}),
         ("turn_on", SHOWER_2, {}),
         ("turn_off", SHOWER_2, {}),
         ("turn_on", FIXED, {}),
@@ -454,7 +460,7 @@ async def test_sabbath_not_turned_on_when_heating_continues(
 ) -> None:
     """Sabbath mode stays off when the heating can't be stopped."""
     await call(hass, "turn_on", SHOWER_2)
-    api.failures = {"turnOffManually": TimeoutError()}
+    api.failures = {"turnOffManually": TIMEOUT}
     with pytest.raises(HomeAssistantError, match="command to Dolphin failed"):
         await call(hass, "turn_on", SABBATH)
     assert state(hass, SABBATH) == "off"
@@ -482,7 +488,7 @@ async def test_sabbath_turned_off_in_the_app(
 
     api.state = dict(IDLE)
     assert "Shabbat" not in api.state
-    await hass.data["dolphin"][entry.entry_id].async_refresh()
+    await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
     assert state(hass, SABBATH) == "off"
     assert state(hass, CLIMATE) == "off"
@@ -509,9 +515,77 @@ async def test_fixed_temperature_without_target(
 ) -> None:
     """An idle boiler has no target, so there is no temperature to send."""
     assert api.state["targetTemperature"] is None
-    await call(hass, "turn_on", FIXED)
+    with pytest.raises(ServiceValidationError, match="no target temperature yet"):
+        await call(hass, "turn_on", FIXED)
     assert api.commands == []
     assert state(hass, FIXED) == "off"
+
+
+async def test_fixed_temperature_uses_last_target(
+    hass: HomeAssistant, api: FakeDolphin, loaded: MockConfigEntry
+) -> None:
+    """The last target is remembered after the heating stopped."""
+    await call(hass, "turn_on", SHOWER_2)
+    await call(hass, "turn_off", SHOWER_2)
+    await call(hass, "turn_on", FIXED)
+    assert api.commands[-1] == ("setFixedTemperature", 50)
+
+
+@pytest.mark.parametrize(
+    ("service", "entity_id", "data"),
+    [
+        ("set_temperature", CLIMATE, {"temperature": 50}),
+        ("set_temperature", WATER_HEATER, {"temperature": 50}),
+        ("turn_on", SHOWER_2, {}),
+    ],
+)
+async def test_water_is_warm_enough(
+    hass: HomeAssistant,
+    api: FakeDolphin,
+    entry: MockConfigEntry,
+    service: str,
+    entity_id: str,
+    data: dict,
+) -> None:
+    """The user is told that the water is already warmer than the target."""
+    api.state["Temperature"] = 55
+    await start(hass, entry)
+    with pytest.raises(ServiceValidationError, match=r"already at 55 °C.*to 50 °C"):
+        await call(hass, service, entity_id, **data)
+    assert api.commands == []
+
+
+async def test_water_heater(
+    hass: HomeAssistant, api: FakeDolphin, loaded: MockConfigEntry
+) -> None:
+    """The water heater and the climate entity control the same boiler."""
+    assert state(hass, WATER_HEATER) == "off"
+    attributes = hass.states.get(WATER_HEATER).attributes
+    assert attributes["friendly_name"] == "Home boiler"
+    assert attributes["current_temperature"] == 15
+    assert attributes["temperature"] is None
+
+    await call(hass, "set_temperature", WATER_HEATER, temperature=56)
+    assert state(hass, WATER_HEATER) == "electric"
+    assert hass.states.get(WATER_HEATER).attributes["temperature"] == 56
+    assert state(hass, CLIMATE) == "heat"
+    assert state(hass, SHOWER_3) == "on"
+
+    await call(hass, "turn_off", WATER_HEATER)
+    assert state(hass, CLIMATE) == "off"
+    await call(hass, "turn_on", WATER_HEATER)
+    assert api.commands == [
+        ("turnOnManually", 56),
+        ("turnOffManually", None),
+        ("turnOnManually", 71),
+    ]
+
+
+async def test_idle_attributes(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
+    """There is no target while idle, and showers have their temperature."""
+    assert hass.states.get(CLIMATE).attributes["temperature"] is None
+    assert hass.states.get(SHOWER_2).attributes["shower_temperature"] == 50
+    assert state(hass, CURRENT) == "0"
 
 
 @pytest.mark.parametrize(
@@ -546,7 +620,7 @@ async def test_failed_command(
         "setFixedTemperature",
         "turnOffFixedTemperature",
     ):
-        api.failures[endpoint] = TimeoutError()
-    with pytest.raises(HomeAssistantError, match="failed.*Timeout"):
+        api.failures[endpoint] = TIMEOUT
+    with pytest.raises(HomeAssistantError, match=r"failed.*no answer"):
         await call(hass, service, entity_id)
     assert state(hass, entity_id) == before

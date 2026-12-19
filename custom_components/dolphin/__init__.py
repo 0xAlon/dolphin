@@ -2,82 +2,40 @@
 
 import logging
 
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
-from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .API.dolphin import Dolphin
-from .API.exceptions import (
-    DolphinError,
-    DolphinLoginError,
-    DolphinResponseError,
-)
-from .API.models import User
-from .const import CONF_PASSWORD, CONF_USERNAME, DOMAIN, PLATFORMS, unique_id
-from .coordinator import UpdateCoordinator
+from .const import CONF_USERNAME, DOMAIN, PLATFORMS
+from .coordinator import DolphinConfigEntry, DolphinCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Set up Dolphin from a config entry."""
-    dolphin = Dolphin(async_get_clientsession(hass))
-    user = User(entry.data[CONF_USERNAME])
-    coordinator = UpdateCoordinator(
-        hass, entry, dolphin, user, entry.data[CONF_PASSWORD]
-    )
-
-    try:
-        await coordinator.async_login()
-    except DolphinLoginError as err:
-        raise ConfigEntryError("Dolphin rejected the user name or password") from err
-    except DolphinError as err:
-        raise ConfigEntryNotReady(f"Could not log in to Dolphin: {err}") from err
-
-    try:
-        await dolphin.getDevices(user)
-        for device in user.device:
-            if await _async_has_energy_meter(hass, coordinator, device["deviceName"]):
-                coordinator.energy_meters.add(device["deviceName"])
-    except DolphinError as err:
-        raise ConfigEntryNotReady(f"Could not set up Dolphin: {err}") from err
-
+async def async_setup_entry(hass: HomeAssistant, entry: DolphinConfigEntry) -> bool:
+    """Set up an account."""
+    coordinator = DolphinCoordinator(hass, entry)
     await coordinator.async_config_entry_first_refresh()
-
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
-
+    entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-
     return True
 
 
-async def _async_has_energy_meter(
-    hass: HomeAssistant, coordinator: UpdateCoordinator, device: str
-) -> bool:
-    """Return whether the device has an energy meter."""
-    # The API has answered "no" for a boiler that has one. Don't let that remove a
-    # sensor that already exists.
-    if er.async_get(hass).async_get_entity_id(
-        "sensor", DOMAIN, unique_id(device, "electric_current")
-    ):
-        return True
-    try:
-        return await coordinator.dolphin.isEnergyMeter(coordinator.user, device)
-    except DolphinResponseError as err:
-        # Don't block the setup.
-        _LOGGER.warning("Could not check for an energy meter: %s", err)
-        return False
+async def async_unload_entry(hass: HomeAssistant, entry: DolphinConfigEntry) -> bool:
+    """Unload an account."""
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Unload Dolphin config entry."""
+async def async_migrate_entry(hass: HomeAssistant, entry: DolphinConfigEntry) -> bool:
+    """Add the account as unique ID to entries from version 1.
 
-    if unload_ok := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
-        # Cleanup
-        hass.data[DOMAIN].pop(entry.entry_id)
-        if not hass.data[DOMAIN]:
-            hass.data.pop(DOMAIN)
-
-    return unload_ok
+    Only the minor version changes, so going back to version 1 still works.
+    """
+    if entry.minor_version < 2:
+        account = entry.data[CONF_USERNAME].strip().lower()
+        if hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, account):
+            _LOGGER.warning("The same Dolphin account was added more than once")
+            hass.config_entries.async_update_entry(entry, minor_version=2)
+        else:
+            hass.config_entries.async_update_entry(
+                entry, unique_id=account, minor_version=2
+            )
+    return True

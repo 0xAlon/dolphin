@@ -1,19 +1,18 @@
 """Shared fixtures: a fake Dolphin API and a config entry that uses it."""
 
 import json
-import re
 from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
 import pytest
-from aiohttp import ClientConnectionError
+from dolphin_boiler_api import (
+    DolphinClient,
+    DolphinConnectionError,
+    DolphinResponseError,
+)
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
-from pytest_homeassistant_custom_component.test_util.aiohttp import (
-    AiohttpClientMocker,
-    AiohttpClientMockResponse,
-)
 
 # Imported here so that Home Assistant finds this package, not its own test package.
 import custom_components.dolphin  # noqa: F401
@@ -54,6 +53,11 @@ COMMANDS = {
 }
 
 
+TIMEOUT = DolphinConnectionError("no answer in time")
+CONNECTION_ERROR = DolphinConnectionError("no route")
+HTTP_500 = DolphinResponseError("HTTP 500")
+
+
 class FakeDolphin:
     """Answers with recorded Dolphin data and remembers the commands it gets.
 
@@ -76,8 +80,8 @@ class FakeDolphin:
         self.state: dict[str, Any] = deepcopy(IDLE)
         # Devices that the API can't reach.
         self.offline: set[str] = set()
-        # Endpoint name -> HTTP status, exception or raw body to answer with.
-        self.failures: dict[str, int | Exception | str] = {}
+        # Endpoint name -> exception or raw body to answer with.
+        self.failures: dict[str, Exception | str] = {}
         # Commands that work, but whose answer never arrives.
         self.lost_answers: set[str] = set()
         self.commands: list[tuple[str, Any]] = []
@@ -87,24 +91,16 @@ class FakeDolphin:
         """Return how often an endpoint was requested."""
         return sum(1 for name, _ in self.requests if name == endpoint)
 
-    async def handle(
-        self, method: str, url: Any, data: dict[str, Any]
-    ) -> AiohttpClientMockResponse:
+    async def request(self, endpoint: str, data: dict[str, Any]) -> str:
         """Answer a request."""
-        endpoint = url.path.rsplit("/", 1)[-1].removesuffix(".php")
         self.requests.append((endpoint, data))
-
         failure = self.failures.get(endpoint)
         if isinstance(failure, Exception):
             raise failure
-        if isinstance(failure, int):
-            return AiohttpClientMockResponse(method, url, status=failure)
         body = failure if failure is not None else self._answer(endpoint, data)
         if endpoint in self.lost_answers:
-            raise TimeoutError
-        return AiohttpClientMockResponse(
-            method, url, text=body if isinstance(body, str) else json.dumps(body)
-        )
+            raise TIMEOUT
+        return body if isinstance(body, str) else json.dumps(body)
 
     def _answer(self, endpoint: str, data: dict[str, Any]) -> Any:
         email = data["email"]
@@ -139,21 +135,22 @@ class FakeDolphin:
         return CHANGES[step]["response"]["body"]
 
 
-CONNECTION_ERROR = ClientConnectionError("no route")
-
-
 @pytest.fixture(autouse=True)
 def _custom_integrations(enable_custom_integrations: None) -> None:
     """Load the integration from this repository."""
 
 
 @pytest.fixture
-def api(aioclient_mock: AiohttpClientMocker) -> FakeDolphin:
-    """Return the fake API."""
+def api(monkeypatch: pytest.MonkeyPatch) -> FakeDolphin:
+    """Return the fake API. The library itself has tests for the HTTP part."""
     fake = FakeDolphin()
-    aioclient_mock.post(
-        re.compile(r"^https://api\.dolphinboiler\.com/HA/V1/"), side_effect=fake.handle
-    )
+
+    async def request(
+        client: DolphinClient, endpoint: str, fields: dict[str, Any]
+    ) -> str:
+        return await fake.request(endpoint, fields)
+
+    monkeypatch.setattr(DolphinClient, "_request", request)
     return fake
 
 

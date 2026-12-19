@@ -45,7 +45,8 @@ The component is developed by [Alon Teplitsky](https://www.linkedin.com/in/alon-
 
 A device is created for each dolphin unit. Each device contains:
 
-- `Climate sensor`
+- `Water heater`
+- `Climate` (the same boiler, for existing dashboards and automations)
 - `Electric current sensor (on supported devices)`
 - `Estimated target time sensor`
 - `Fixed temperature switch`

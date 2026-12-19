@@ -1,3 +1,4 @@
+dolphin-boiler-api==0.1.0
 mypy==2.5.0
 pytest-homeassistant-custom-component==0.13.375
 ruff==0.17.8

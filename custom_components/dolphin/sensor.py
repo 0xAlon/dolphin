@@ -1,92 +1,52 @@
 """Sensor platform for the Dolphin integration."""
 
-import logging
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
     SensorStateClass,
 )
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import UnitOfElectricCurrent
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity import DeviceInfo, Entity
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, object_id, unique_id
-from .coordinator import UpdateCoordinator
+from .const import object_id, unique_id
+from .coordinator import DolphinConfigEntry, DolphinCoordinator
 from .entity import DolphinEntity
 
-_LOGGER = logging.getLogger(__name__)
-
-PARALLEL_UPDATES = 1
+# The coordinator gets the data, and sensors send nothing.
+PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
-    async_add_entities: AddEntitiesCallback,
+    entry: DolphinConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    coordinator: UpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
-    entities: list[Entity] = []
-
-    for device in coordinator.data:
-        if device in coordinator.energy_meters:
-            entities.append(
-                PowerSensor(hass=hass, coordinator=coordinator, device=device)
-            )
+    """Add the sensors of every boiler."""
+    coordinator = entry.runtime_data
+    entities: list[DolphinSensor] = []
+    for device_id, boiler in coordinator.data.items():
         entities.append(
-            EstimatedTimeSensor(hass=hass, coordinator=coordinator, device=device)
+            EstimatedTimeSensor(coordinator, device_id, "estimated_target_time")
         )
-
+        if boiler.has_energy_meter:
+            entities.append(CurrentSensor(coordinator, device_id, "electric_current"))
     async_add_entities(entities)
 
 
-class PowerSensor(DolphinEntity, SensorEntity):
-    """Sensor for the electric current."""
-
-    _attr_device_class = SensorDeviceClass.CURRENT
-    _attr_state_class = SensorStateClass.MEASUREMENT
-    _attr_native_unit_of_measurement = UnitOfElectricCurrent.AMPERE
-
-    def __init__(self, hass, coordinator, device):
-        super().__init__(coordinator)
-        self._hass = hass
-        self._device = device
-        self._coordinator = coordinator
-        self._attr_unique_id = unique_id(device, "electric_current")
-        self.entity_id = f"sensor.{object_id(device, 'electric_current')}"
-
-    @property
-    def name(self):
-        return "Electric current"
-
-    @property
-    def icon(self):
-        return "mdi:lightning-bolt"
-
-    @property
-    def native_value(self):
-        return self._coordinator.data[self._device].energy
-
-    @property
-    def device_info(self) -> DeviceInfo:
-        """Return the device info."""
-        return self._coordinator.device_info(self._device)
-
-
-def as_timestamp(clock: str | None) -> datetime | None:
+def as_timestamp(clock: time | None) -> datetime | None:
     """Return the moment closest to now with this local time.
 
-    The API sends "04:38" without a date. Heating never takes half a day, so the
+    The API sends a time without a date. Heating never takes half a day, so the
     closest one is right, also around midnight or when heating takes longer.
     """
-    if clock is None or (time := dt_util.parse_time(clock)) is None:
+    if clock is None:
         return None
     now = dt_util.now()
-    moment = datetime.combine(now.date(), time, now.tzinfo)
+    moment = datetime.combine(now.date(), clock, now.tzinfo)
     if moment - now > timedelta(hours=12):
         return moment - timedelta(days=1)
     if now - moment > timedelta(hours=12):
@@ -94,34 +54,40 @@ def as_timestamp(clock: str | None) -> datetime | None:
     return moment
 
 
-class EstimatedTimeSensor(DolphinEntity, SensorEntity):
-    """Sensor for estimated target time."""
+class DolphinSensor(DolphinEntity, SensorEntity):
+    """Sensor of a boiler."""
+
+    def __init__(
+        self, coordinator: DolphinCoordinator, device_id: str, key: str
+    ) -> None:
+        """Create the sensor."""
+        super().__init__(coordinator, device_id)
+        self._attr_translation_key = key
+        self._attr_unique_id = unique_id(device_id, key)
+        self.entity_id = f"sensor.{object_id(device_id, key)}"
+
+
+class CurrentSensor(DolphinSensor):
+    """Electric current."""
+
+    _attr_device_class = SensorDeviceClass.CURRENT
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = UnitOfElectricCurrent.AMPERE
+
+    @property
+    def native_value(self) -> float:
+        """Return the current. Whole numbers stay "0" instead of "0.0"."""
+        current = self.boiler.status.current or 0
+        return int(current) if current == int(current) else current
+
+
+class EstimatedTimeSensor(DolphinSensor):
+    """When the water will reach the target."""
 
     _attr_device_class = SensorDeviceClass.TIMESTAMP
 
-    def __init__(self, hass, coordinator, device):
-        super().__init__(coordinator)
-        self._hass = hass
-        self._device = device
-        self._coordinator = coordinator
-        self._attr_unique_id = unique_id(device, "estimated_target_time")
-        self.entity_id = f"sensor.{object_id(device, 'estimated_target_time')}"
-
     @property
-    def name(self):
-        return "Estimated target time"
-
-    @property
-    def icon(self):
-        return "mdi:timer-sand"
-
-    @property
-    def native_value(self):
-        """Return the estimated time, or unknown when the boiler is not heating."""
-        data = self._coordinator.data[self._device]
-        return as_timestamp(data.estimatedTargetTime) if data.power else None
-
-    @property
-    def device_info(self) -> DeviceInfo:
-        """Return the device info."""
-        return self._coordinator.device_info(self._device)
+    def native_value(self) -> datetime | None:
+        """Return the estimated time while heating."""
+        status = self.boiler.status
+        return as_timestamp(status.estimated_end_time) if status.is_heating else None

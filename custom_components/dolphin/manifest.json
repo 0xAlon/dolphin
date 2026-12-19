@@ -1,12 +1,19 @@
 {
   "domain": "dolphin",
-  "name": "dolphin",
+  "name": "Dolphin",
   "codeowners": [
     "@0xAlon"
   ],
   "config_flow": true,
   "documentation": "https://github.com/0xAlon/dolphin",
+  "integration_type": "hub",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/0xAlon/dolphin/issues",
-  "version": "1.0.3"
+  "loggers": [
+    "dolphin_boiler_api"
+  ],
+  "requirements": [
+    "dolphin-boiler-api==0.1.0"
+  ],
+  "version": "2.0.0b1"
 }

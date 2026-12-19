@@ -1,5 +1,40 @@
 # Changelog
 
+## 2.0.0 (beta)
+
+Existing entities keep their IDs, history and settings. Going back to 1.0.3 is possible.
+
+Requires Home Assistant 2025.3 or newer.
+
+### New
+
+- **Water heater** entity, which is the right type for a boiler. It works next to the
+  climate entity, which stays for existing dashboards and automations. Both control the
+  same boiler.
+- When Dolphin rejects the password, Home Assistant asks for the new one. You can also
+  change it yourself with **Reconfigure**.
+- The same account can't be added twice.
+
+### Changed
+
+- The connection to Dolphin is now a separate library,
+  [dolphin-boiler-api](https://pypi.org/project/dolphin-boiler-api/).
+- **Shower switches** no longer have the temperature in their name. "2 Showers - 50°C"
+  is now "2 Showers", and the temperature is in the `shower_temperature` attribute.
+- The climate entity has no target temperature while the boiler is off. Before, it was 0.
+- Property names that stop working in Home Assistant 2027.11 were replaced.
+- A target below the water temperature, and turning on fixed temperature without a known
+  target, now show an error. Before, this was only in the log.
+
+### Effect on automations
+
+| Situation | Before | Now | What to do |
+|---|---|---|---|
+| Target of the climate entity while off | `0` | Empty (`None`) | Use `| float(0)` in templates |
+| Target below the water temperature | Ignored, with a warning in the log | An error stops the automation at that step | Compare with `current_temperature` first, or use `continue_on_error: true` |
+| Using the name of a shower switch | Had the temperature in it | Does not change | Use the `shower_temperature` attribute |
+| Voice assistants | One device for the boiler | The climate and the water heater | Expose only one of them |
+
 ## 1.0.3 (2026-12-19)
 
 Changes since 1.0.2. Existing entities keep their IDs, history and settings.

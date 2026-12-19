@@ -25,20 +25,24 @@ V1_0_2 = {
     "dolphin.ab12_cd_sabbath_mode": "switch.ab12_cd_sabbath_mode",
 }
 # Version 1.0.2 showed these too, except that it could pick "Electric current" as the
-# name of the whole boiler, at random on every start.
+# name of the whole boiler, at random on every start. Shower switches had their
+# temperature in the name until 2.0.0.
 NAMES = {
     "climate.home_boiler": "Home boiler",
     "sensor.ab12_cd_electric_current": "Home boiler Electric current",
-    "switch.ab12_cd_drop1": "Home boiler 1 Shower - 41°C",
-    "switch.ab12_cd_drop2": "Home boiler 2 Showers - 50°C",
-    "switch.ab12_cd_drop3": "Home boiler 3 Showers - 56°C",
-    "switch.ab12_cd_drop4": "Home boiler 4 Showers - 65°C",
-    "switch.ab12_cd_drop5": "Home boiler 5 Showers - None°C",
-    "switch.ab12_cd_drop6": "Home boiler 6 Showers - None°C",
+    "switch.ab12_cd_drop1": "Home boiler 1 Shower",
+    "switch.ab12_cd_drop2": "Home boiler 2 Showers",
+    "switch.ab12_cd_drop3": "Home boiler 3 Showers",
+    "switch.ab12_cd_drop4": "Home boiler 4 Showers",
+    "switch.ab12_cd_drop5": "Home boiler 5 Showers",
+    "switch.ab12_cd_drop6": "Home boiler 6 Showers",
     "switch.ab12_cd_fixed_temperature": "Home boiler Fixed temperature",
     "switch.ab12_cd_sabbath_mode": "Home boiler Sabbath mode",
 }
-NEW = {"dolphin.ab12_cd_estimated_target_time": "sensor.ab12_cd_estimated_target_time"}
+NEW = {
+    "dolphin.ab12_cd_estimated_target_time": "sensor.ab12_cd_estimated_target_time",
+    "AB12 CD": "water_heater.home_boiler",
+}
 
 
 def registered(hass: HomeAssistant, entry: MockConfigEntry) -> dict[str, str]:

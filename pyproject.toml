@@ -7,10 +7,12 @@ testpaths = ["tests"]
 target-version = "py313"
 
 [tool.ruff.lint]
-select = ["ASYNC", "B", "E", "F", "I", "SIM", "UP", "W"]
+select = ["ASYNC", "B", "E", "F", "I", "RUF", "SIM", "UP", "W"]
 
 [tool.mypy]
 packages = ["custom_components.dolphin"]
-check_untyped_defs = true
+strict = true
+# Home Assistant doesn't mark what its modules export.
+implicit_reexport = true
 explicit_package_bases = true
 warn_unused_ignores = true

@@ -1,0 +1,51 @@
+{
+  "entity": {
+    "climate": {
+      "boiler": {
+        "default": "mdi:water-boiler"
+      }
+    },
+    "water_heater": {
+      "boiler": {
+        "default": "mdi:water-boiler",
+        "state": {
+          "off": "mdi:water-boiler-off"
+        }
+      }
+    },
+    "sensor": {
+      "electric_current": {
+        "default": "mdi:lightning-bolt"
+      },
+      "estimated_target_time": {
+        "default": "mdi:timer-sand"
+      }
+    },
+    "switch": {
+      "sabbath_mode": {
+        "default": "mdi:star-david"
+      },
+      "fixed_temperature": {
+        "default": "mdi:home-thermometer-outline"
+      },
+      "drop1": {
+        "default": "mdi:shower"
+      },
+      "drop2": {
+        "default": "mdi:shower"
+      },
+      "drop3": {
+        "default": "mdi:shower"
+      },
+      "drop4": {
+        "default": "mdi:shower"
+      },
+      "drop5": {
+        "default": "mdi:shower"
+      },
+      "drop6": {
+        "default": "mdi:shower"
+      }
+    }
+  }
+}

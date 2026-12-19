@@ -19,7 +19,9 @@ from .conftest import (
     CONNECTION_ERROR,
     DEVICE,
     EMAIL,
+    HTTP_500,
     PASSWORD,
+    TIMEOUT,
     FakeDolphin,
 )
 
@@ -41,13 +43,13 @@ async def poll(
     [
         ({"getAPIkey": "failed"}, ConfigEntryState.SETUP_ERROR),
         ({"getAPIkey": ""}, ConfigEntryState.SETUP_RETRY),
-        ({"getAPIkey": TimeoutError()}, ConfigEntryState.SETUP_RETRY),
+        ({"getAPIkey": TIMEOUT}, ConfigEntryState.SETUP_RETRY),
         ({"getAPIkey": CONNECTION_ERROR}, ConfigEntryState.SETUP_RETRY),
-        ({"getDevices": 500}, ConfigEntryState.SETUP_RETRY),
+        ({"getDevices": HTTP_500}, ConfigEntryState.SETUP_RETRY),
         ({"getDevices": "<html>"}, ConfigEntryState.SETUP_RETRY),
         ({"getDevices": '{"a": 1}'}, ConfigEntryState.SETUP_RETRY),
-        ({"isEnergyMeter": TimeoutError()}, ConfigEntryState.SETUP_RETRY),
-        ({"getMainScreenData": 500}, ConfigEntryState.SETUP_RETRY),
+        ({"isEnergyMeter": TIMEOUT}, ConfigEntryState.SETUP_RETRY),
+        ({"getMainScreenData": HTTP_500}, ConfigEntryState.SETUP_RETRY),
         ({"getMainScreenData": "[]"}, ConfigEntryState.SETUP_RETRY),
     ],
 )
@@ -69,11 +71,10 @@ async def test_unload(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
     """The entry can be unloaded."""
     assert await hass.config_entries.async_unload(loaded.entry_id)
     assert loaded.state is ConfigEntryState.NOT_LOADED
-    assert "dolphin" not in hass.data
 
 
 @pytest.mark.parametrize(
-    "failure", [TimeoutError(), CONNECTION_ERROR, 503, "<html>", '{"Error": "Busy"}']
+    "failure", [TIMEOUT, CONNECTION_ERROR, HTTP_500, "<html>", '{"Error": "Busy"}']
 )
 async def test_failed_poll_recovers(
     hass: HomeAssistant,
@@ -81,14 +82,14 @@ async def test_failed_poll_recovers(
     loaded: MockConfigEntry,
     freezer: FrozenDateTimeFactory,
     caplog: pytest.LogCaptureFixture,
-    failure: Exception | int | str,
+    failure: Exception | str,
 ) -> None:
     """A failed poll makes entities unavailable until the next good poll."""
     api.failures = {"getMainScreenData": failure}
     await poll(hass, freezer)
     await poll(hass, freezer)
     states = [s for s in hass.states.async_all() if s.domain != "person"]
-    assert len(states) == 11
+    assert len(states) == 12
     assert {state.state for state in states} == {"unavailable"}
     assert caplog.text.count("Error fetching dolphin data") == 1
     assert not [r for r in caplog.records if r.exc_info and r.levelname != "DEBUG"]
@@ -116,11 +117,11 @@ async def test_one_login_for_simultaneous_calls(
     hass: HomeAssistant, api: FakeDolphin, loaded: MockConfigEntry
 ) -> None:
     """A poll and a command share one new login."""
-    coordinator = hass.data["dolphin"][loaded.entry_id]
+    coordinator = loaded.runtime_data
     api.keys.clear()
     await asyncio.gather(
         coordinator.async_refresh(),
-        coordinator.async_send(coordinator.dolphin.enableShabbat, DEVICE),
+        coordinator.async_set_sabbath_mode(DEVICE, True),
     )
     assert coordinator.last_update_success
     assert len(api.commands) == 1
@@ -148,20 +149,45 @@ async def test_changed_password(
     loaded: MockConfigEntry,
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    """A rejected password is not sent on every poll."""
+    """A rejected password is sent once, and the user is asked for the new one."""
     api.keys.clear()
     api.accounts[EMAIL] = "changed"
-    for _ in range(10):
+    for _ in range(5):
         await poll(hass, freezer)
     assert hass.states.get(CLIMATE).state == "unavailable"
     assert api.count("getAPIkey") == 2
+    (flow,) = hass.config_entries.flow.async_progress()
+    assert flow["context"]["source"] == "reauth"
 
-    api.accounts[EMAIL] = PASSWORD
-    await poll(hass, freezer, 15 * 60 + 1)
-    assert hass.states.get(CLIMATE).state == "off"
-    polls = api.count("getMainScreenData")
-    await poll(hass, freezer)
-    assert api.count("getMainScreenData") == polls + 1
+
+async def test_migration(
+    hass: HomeAssistant, api: FakeDolphin, entry: MockConfigEntry
+) -> None:
+    """An entry from version 1 gets the account as unique ID."""
+    assert (entry.unique_id, entry.minor_version) == (None, 1)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    assert (entry.unique_id, entry.version, entry.minor_version) == (EMAIL, 1, 2)
+    assert entry.data == {"Username": EMAIL, "Password": PASSWORD}
+
+
+async def test_migration_of_duplicate(
+    hass: HomeAssistant, api: FakeDolphin, entry: MockConfigEntry
+) -> None:
+    """Only one entry can have the account as unique ID."""
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    second = MockConfigEntry(domain="dolphin", data=dict(entry.data))
+    second.add_to_hass(hass)
+    await hass.config_entries.async_setup(second.entry_id)
+    await hass.async_block_till_done()
+    assert (second.unique_id, second.minor_version) == (None, 2)
+
+
+async def test_entry_from_newer_version(hass: HomeAssistant, api: FakeDolphin) -> None:
+    """An entry that a later version changed isn't loaded."""
+    newer = MockConfigEntry(domain="dolphin", version=2, data={})
+    newer.add_to_hass(hass)
+    assert not await hass.config_entries.async_setup(newer.entry_id)
+    assert newer.state is ConfigEntryState.MIGRATION_ERROR
 
 
 async def test_removed_boiler(
@@ -269,13 +295,13 @@ async def test_energy_meter(
 
 
 @pytest.mark.parametrize("known", [True, False])
-@pytest.mark.parametrize("answer", [500, '{"isEnergyMeter": "0"}', "[]"])
+@pytest.mark.parametrize("answer", [HTTP_500, '{"isEnergyMeter": "0"}', "[]"])
 async def test_energy_meter_wrong_answer(
     hass: HomeAssistant,
     api: FakeDolphin,
     entry: MockConfigEntry,
     known: bool,
-    answer: int | str,
+    answer: Exception | str,
 ) -> None:
     """A wrong answer doesn't block the setup or remove an existing sensor.
 

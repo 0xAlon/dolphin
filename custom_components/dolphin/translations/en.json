@@ -7,12 +7,116 @@
         "data": {
           "Username": "User name",
           "Password": "Password"
+        },
+        "data_description": {
+          "Username": "The user name of your Dolphin account.",
+          "Password": "The password you use in the Dolphin app."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Log in again",
+        "description": "Dolphin rejected the saved password of {username}. Enter the current one.",
+        "data": {
+          "Password": "Password"
+        },
+        "data_description": {
+          "Password": "The password you use in the Dolphin app."
+        }
+      },
+      "reconfigure": {
+        "title": "Change password",
+        "description": "Enter the new password of {username}.",
+        "data": {
+          "Password": "Password"
+        },
+        "data_description": {
+          "Password": "The password you use in the Dolphin app."
         }
       }
     },
     "error": {
       "auth": "The user name or password is incorrect.",
       "cannot_connect": "Could not connect to Dolphin. Try again in a moment."
+    },
+    "abort": {
+      "already_configured": "This account has already been added.",
+      "reauth_successful": "You are logged in again.",
+      "reconfigure_successful": "The password was changed."
+    }
+  },
+  "entity": {
+    "climate": {
+      "boiler": {
+        "state_attributes": {
+          "estimated_target_time": {
+            "name": "Estimated target time"
+          }
+        }
+      }
+    },
+    "sensor": {
+      "electric_current": {
+        "name": "Electric current"
+      },
+      "estimated_target_time": {
+        "name": "Estimated target time"
+      }
+    },
+    "switch": {
+      "sabbath_mode": {
+        "name": "Sabbath mode"
+      },
+      "fixed_temperature": {
+        "name": "Fixed temperature"
+      },
+      "drop1": {
+        "name": "1 Shower",
+        "state_attributes": {
+          "shower_temperature": {
+            "name": "Shower temperature"
+          }
+        }
+      },
+      "drop2": {
+        "name": "2 Showers",
+        "state_attributes": {
+          "shower_temperature": {
+            "name": "Shower temperature"
+          }
+        }
+      },
+      "drop3": {
+        "name": "3 Showers",
+        "state_attributes": {
+          "shower_temperature": {
+            "name": "Shower temperature"
+          }
+        }
+      },
+      "drop4": {
+        "name": "4 Showers",
+        "state_attributes": {
+          "shower_temperature": {
+            "name": "Shower temperature"
+          }
+        }
+      },
+      "drop5": {
+        "name": "5 Showers",
+        "state_attributes": {
+          "shower_temperature": {
+            "name": "Shower temperature"
+          }
+        }
+      },
+      "drop6": {
+        "name": "6 Showers",
+        "state_attributes": {
+          "shower_temperature": {
+            "name": "Shower temperature"
+          }
+        }
+      }
     }
   },
   "exceptions": {
@@ -22,8 +126,20 @@
     "fixed_temperature": {
       "message": "Fixed temperature is on. Turn it off before you choose a number of showers."
     },
+    "target_too_low": {
+      "message": "The water is already at {water} °C, so it can't be heated to {target} °C."
+    },
+    "no_target": {
+      "message": "The boiler has no target temperature yet. Set one before you turn on fixed temperature."
+    },
     "command_failed": {
       "message": "The command to Dolphin failed. Check the boiler and try again. Reason: {error}"
+    },
+    "login_rejected": {
+      "message": "Dolphin rejected the user name or password."
+    },
+    "update_failed": {
+      "message": "Could not update from Dolphin: {error}"
     }
   }
 }
