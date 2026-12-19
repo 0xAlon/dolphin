@@ -1,14 +1,18 @@
 name: Validate with hassfest
 
+# No schedule: GitHub turns a scheduled workflow off completely when the repository
+# is inactive for 60 days, also for pushes and pull requests.
 on:
   push:
   pull_request:
-  schedule:
-    - cron:  '0 0 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   validate:
     runs-on: "ubuntu-latest"
     steps:
-        - uses: "actions/checkout@v7"
-        - uses: "home-assistant/actions/hassfest@master"
+      - uses: "actions/checkout@v7"
+      - uses: "home-assistant/actions/hassfest@master"
