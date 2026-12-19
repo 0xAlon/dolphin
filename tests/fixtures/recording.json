@@ -1,0 +1,557 @@
+{
+  "recorded_at": "02:39:12",
+  "getDevices": {
+    "status": 200,
+    "body": [
+      {
+        "deviceName": "DEVICE_1",
+        "nickname": "<hidden str>",
+        "role": "admin"
+      }
+    ]
+  },
+  "devices": {
+    "DEVICE_1": {
+      "getMainScreenData": {
+        "status": 200,
+        "body": {
+          "userPermissions": {
+            "turnOnOff": 1
+          },
+          "dolphinPlus": "enabled",
+          "fixedTemperature": "OFF",
+          "Power": "OFF",
+          "Energy": 0,
+          "PowerW": 0,
+          "TotalEnergyWh": 0,
+          "Temperature": 15,
+          "targetTemperature": null,
+          "showerTemperature": [
+            {
+              "drop": 1,
+              "temp": 41
+            },
+            {
+              "drop": 2,
+              "temp": 50
+            },
+            {
+              "drop": 3,
+              "temp": 56
+            },
+            {
+              "drop": 4,
+              "temp": 65
+            }
+          ]
+        }
+      },
+      "isEnergyMeter": {
+        "status": 200,
+        "body": {
+          "isEnergyMeter": "1"
+        }
+      }
+    }
+  },
+  "changes": [
+    {
+      "step": "heat",
+      "request": {
+        "endpoint": "turnOnManually",
+        "temperature": 41
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "Success": "<hidden text, 4 characters>",
+          "expectedEndTime": "04:39"
+        }
+      },
+      "change_visible": true,
+      "main_screen": [
+        {
+          "clock": "02:39:20",
+          "seconds_after": 0.5,
+          "status": 200,
+          "body": {
+            "userPermissions": {
+              "turnOnOff": 1
+            },
+            "dolphinPlus": "enabled",
+            "fixedTemperature": "OFF",
+            "Power": "ON",
+            "Energy": 11.4,
+            "PowerW": 2622,
+            "TotalEnergyWh": 0,
+            "Temperature": 15,
+            "targetTemperature": 41,
+            "estimatedTargetTime": "04:39",
+            "showerTemperature": [
+              {
+                "drop": 1,
+                "temp": 41
+              },
+              {
+                "drop": 2,
+                "temp": 50
+              },
+              {
+                "drop": 3,
+                "temp": 56
+              },
+              {
+                "drop": 4,
+                "temp": 65
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "raise the target while heating",
+      "request": {
+        "endpoint": "turnOnManually",
+        "temperature": 50.0
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "Success": "<hidden text, 4 characters>",
+          "expectedEndTime": "05:31"
+        }
+      },
+      "change_visible": true,
+      "main_screen": [
+        {
+          "clock": "02:39:21",
+          "seconds_after": 0.5,
+          "status": 200,
+          "body": {
+            "userPermissions": {
+              "turnOnOff": 1
+            },
+            "dolphinPlus": "enabled",
+            "fixedTemperature": "OFF",
+            "Power": "ON",
+            "Energy": 11.4,
+            "PowerW": 2622,
+            "TotalEnergyWh": 0,
+            "Temperature": 15,
+            "targetTemperature": 50,
+            "estimatedTargetTime": "05:31",
+            "showerTemperature": [
+              {
+                "drop": 1,
+                "temp": 41
+              },
+              {
+                "drop": 2,
+                "temp": 50
+              },
+              {
+                "drop": 3,
+                "temp": 56
+              },
+              {
+                "drop": 4,
+                "temp": 65
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "stop heating",
+      "request": {
+        "endpoint": "turnOffManually"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "Success": "<hidden text, 4 characters>"
+        }
+      },
+      "change_visible": true,
+      "main_screen": [
+        {
+          "clock": "02:39:22",
+          "seconds_after": 0.5,
+          "status": 200,
+          "body": {
+            "userPermissions": {
+              "turnOnOff": 1
+            },
+            "dolphinPlus": "enabled",
+            "fixedTemperature": "OFF",
+            "Power": "OFF",
+            "Energy": 0,
+            "PowerW": 0,
+            "TotalEnergyWh": 0,
+            "Temperature": 15,
+            "targetTemperature": null,
+            "showerTemperature": [
+              {
+                "drop": 1,
+                "temp": 41
+              },
+              {
+                "drop": 2,
+                "temp": 50
+              },
+              {
+                "drop": 3,
+                "temp": 56
+              },
+              {
+                "drop": 4,
+                "temp": 65
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "fixed temperature on",
+      "request": {
+        "endpoint": "setFixedTemperature",
+        "temperature": 41
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "Success": "<hidden text, 4 characters>",
+          "Status": {
+            "Power": "ON",
+            "fixedTemperature": "ON",
+            "Temperature": 15,
+            "targetTemperature": 41
+          }
+        }
+      },
+      "change_visible": true,
+      "main_screen": [
+        {
+          "clock": "02:39:25",
+          "seconds_after": 0.5,
+          "status": 200,
+          "body": {
+            "userPermissions": {
+              "turnOnOff": 1
+            },
+            "dolphinPlus": "enabled",
+            "fixedTemperature": "ON",
+            "fixedTemperatureTimerID": "<hidden str>",
+            "Power": "ON",
+            "Energy": 11.4,
+            "PowerW": 2622,
+            "TotalEnergyWh": 0,
+            "Temperature": 15,
+            "targetTemperature": 41,
+            "estimatedTargetTime": "04:39",
+            "showerTemperature": [
+              {
+                "drop": 1,
+                "temp": 41
+              },
+              {
+                "drop": 2,
+                "temp": 50
+              },
+              {
+                "drop": 3,
+                "temp": 56
+              },
+              {
+                "drop": 4,
+                "temp": 65
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "stop heating while fixed temperature is on",
+      "request": {
+        "endpoint": "turnOffManually"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "Success": "<hidden text, 4 characters>"
+        }
+      },
+      "change_visible": true,
+      "main_screen": [
+        {
+          "clock": "02:39:26",
+          "seconds_after": 0.5,
+          "status": 200,
+          "body": {
+            "userPermissions": {
+              "turnOnOff": 1
+            },
+            "dolphinPlus": "enabled",
+            "fixedTemperature": "OFF",
+            "Power": "OFF",
+            "Energy": 0,
+            "PowerW": 0,
+            "TotalEnergyWh": 0,
+            "Temperature": 15,
+            "targetTemperature": null,
+            "showerTemperature": [
+              {
+                "drop": 1,
+                "temp": 41
+              },
+              {
+                "drop": 2,
+                "temp": 50
+              },
+              {
+                "drop": 3,
+                "temp": 56
+              },
+              {
+                "drop": 4,
+                "temp": 65
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "fixed temperature off",
+      "request": {
+        "endpoint": "turnOffFixedTemperature"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "Success": "<hidden text, 4 characters>",
+          "Status": {
+            "Power": "OFF",
+            "fixedTemperature": "OFF",
+            "Temperature": 15
+          }
+        }
+      },
+      "change_visible": true,
+      "main_screen": [
+        {
+          "clock": "02:39:27",
+          "seconds_after": 0.5,
+          "status": 200,
+          "body": {
+            "userPermissions": {
+              "turnOnOff": 1
+            },
+            "dolphinPlus": "enabled",
+            "fixedTemperature": "OFF",
+            "Power": "OFF",
+            "Energy": 0,
+            "PowerW": 0,
+            "TotalEnergyWh": 0,
+            "Temperature": 15,
+            "targetTemperature": null,
+            "showerTemperature": [
+              {
+                "drop": 1,
+                "temp": 41
+              },
+              {
+                "drop": 2,
+                "temp": 50
+              },
+              {
+                "drop": 3,
+                "temp": 56
+              },
+              {
+                "drop": 4,
+                "temp": 65
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "Sabbath mode on",
+      "request": {
+        "endpoint": "enableShabbat"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "Success": "<hidden text, 4 characters>"
+        }
+      },
+      "change_visible": true,
+      "main_screen": [
+        {
+          "clock": "02:39:28",
+          "seconds_after": 0.5,
+          "status": 200,
+          "body": {
+            "userPermissions": {
+              "turnOnOff": 1
+            },
+            "dolphinPlus": "enabled",
+            "Shabbat": "ON",
+            "fixedTemperature": "OFF",
+            "Power": "OFF",
+            "Energy": 0,
+            "PowerW": 0,
+            "TotalEnergyWh": 0,
+            "Temperature": 15,
+            "targetTemperature": 40,
+            "showerTemperature": [
+              {
+                "drop": 1,
+                "temp": 41
+              },
+              {
+                "drop": 2,
+                "temp": 50
+              },
+              {
+                "drop": 3,
+                "temp": 56
+              },
+              {
+                "drop": 4,
+                "temp": 65
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "Sabbath mode off",
+      "request": {
+        "endpoint": "disableShabbat"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "Success": "<hidden text, 4 characters>"
+        }
+      },
+      "change_visible": true,
+      "main_screen": [
+        {
+          "clock": "02:39:29",
+          "seconds_after": 0.5,
+          "status": 200,
+          "body": {
+            "userPermissions": {
+              "turnOnOff": 1
+            },
+            "dolphinPlus": "enabled",
+            "fixedTemperature": "OFF",
+            "Power": "OFF",
+            "Energy": 0,
+            "PowerW": 0,
+            "TotalEnergyWh": 0,
+            "Temperature": 15,
+            "targetTemperature": null,
+            "showerTemperature": [
+              {
+                "drop": 1,
+                "temp": 41
+              },
+              {
+                "drop": 2,
+                "temp": 50
+              },
+              {
+                "drop": 3,
+                "temp": 56
+              },
+              {
+                "drop": 4,
+                "temp": 65
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "restored": true,
+  "errors": {
+    "getMainScreenData, unknown device": {
+      "status": 200,
+      "body": {
+        "Error": "Authentication failure"
+      }
+    },
+    "isEnergyMeter, unknown device": {
+      "status": 200,
+      "body": {
+        "Error": "Authentication failure"
+      }
+    },
+    "turnOffManually, unknown device": {
+      "status": 200,
+      "body": {
+        "Error": "Authentication failure"
+      }
+    },
+    "getDevices, wrong key": {
+      "status": 200,
+      "body": {
+        "Error": "Authentication failure"
+      }
+    },
+    "getMainScreenData, wrong key": {
+      "status": 200,
+      "body": {
+        "Error": "Authentication failure"
+      }
+    },
+    "isEnergyMeter, wrong key": {
+      "status": 200,
+      "body": {
+        "Error": "Authentication failure"
+      }
+    },
+    "turnOffManually, wrong key": {
+      "status": 200,
+      "body": {
+        "Error": "Authentication failure"
+      }
+    },
+    "getDevices, one slash": {
+      "status": 200,
+      "body": [
+        {
+          "deviceName": "DEVICE_1",
+          "nickname": "<hidden str>",
+          "role": "admin"
+        }
+      ]
+    },
+    "second login": {
+      "status": 200,
+      "same_key": false,
+      "first_key_afterwards": {
+        "status": 200,
+        "body": {
+          "isEnergyMeter": "0"
+        }
+      }
+    },
+    "getAPIkey, wrong password": {
+      "status": 200,
+      "body": "failed"
+    }
+  }
+}

@@ -156,3 +156,8 @@ Temporary Items
 .apdisk
 
 .idea/
+
+# Local tools for recording API responses
+api_samples/
+scripts/
+tests/test_capture_script.py

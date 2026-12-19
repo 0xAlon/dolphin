@@ -1,19 +1,22 @@
+"""Climate platform for the Dolphin integration."""
+
 import logging
 from typing import Any
-from typing import Callable, List
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import UnitOfTemperature
-from homeassistant.helpers.entity import Entity
-import homeassistant.core
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
-from .coordinator import UpdateCoordinator
-from homeassistant.helpers.entity import DeviceInfo
-from .const import DOMAIN
+
 from homeassistant.components.climate import (
     ClimateEntity,
     ClimateEntityFeature,
     HVACMode,
 )
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity import DeviceInfo, Entity
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
+
+from .const import DOMAIN
+from .coordinator import UpdateCoordinator
+from .entity import DolphinEntity
 
 OPERATION_LIST = [HVACMode.HEAT, HVACMode.OFF]
 
@@ -23,36 +26,34 @@ PARALLEL_UPDATES = 1
 
 
 async def async_setup_entry(
-        hass: homeassistant.core.HomeAssistant,
-        entry: ConfigEntry,
-        async_add_entities: Callable[[List[Entity], bool], None],
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    async_add_entities: AddEntitiesCallback,
 ) -> None:
     coordinator: UpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
-    switches = []
+    entities: list[Entity] = []
 
-    for device in coordinator.data.keys():
-        switches.append(
+    for device in coordinator.data:
+        entities.append(
             DolphinWaterHeater(hass=hass, coordinator=coordinator, device=device)
         )
 
-    async_add_entities(switches)
+    async_add_entities(entities)
 
 
-class DolphinWaterHeater(CoordinatorEntity, ClimateEntity):
+class DolphinWaterHeater(DolphinEntity, ClimateEntity):
     _attr_hvac_modes = OPERATION_LIST
     _attr_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_supported_features = (
-            ClimateEntityFeature.TARGET_TEMPERATURE
-            | ClimateEntityFeature.TURN_OFF
-            | ClimateEntityFeature.TURN_ON
+        ClimateEntityFeature.TARGET_TEMPERATURE
+        | ClimateEntityFeature.TURN_OFF
+        | ClimateEntityFeature.TURN_ON
     )
 
     def __init__(self, hass, coordinator, device):
-        CoordinatorEntity.__init__(self, coordinator)
+        super().__init__(coordinator)
         self._device = device
         self._hass = hass
-
-        self._name = device
 
         self._unit = UnitOfTemperature.CELSIUS
         self._current_temperature = None
@@ -64,9 +65,7 @@ class DolphinWaterHeater(CoordinatorEntity, ClimateEntity):
         self._attr_hvac_mode = HVACMode.OFF
         self._coordinator = coordinator
 
-        self._name = [i for i in self._coordinator.user.device if i['deviceName'] == device][0]['nickname']
-        if self._name == None:
-            self._name = "Dolphin"
+        self._name = coordinator.device_name(device)
 
         self._available = True
 
@@ -126,17 +125,9 @@ class DolphinWaterHeater(CoordinatorEntity, ClimateEntity):
         return self._attr_max_temp
 
     @property
-    def available(self):
-        """Return availability."""
-        return not self._coordinator.data[self._device].shabbat
-
-    @property
     def device_info(self) -> DeviceInfo:
         """Return the device info."""
-        return DeviceInfo(
-            identifiers={(DOMAIN, self._device)},
-            name=self.name,
-        )
+        return self._coordinator.device_info(self._device)
 
     @property
     def extra_state_attributes(self):
@@ -157,48 +148,48 @@ class DolphinWaterHeater(CoordinatorEntity, ClimateEntity):
 
     async def async_set_temperature(self, **kwargs: Any) -> None:
         """Set temperature."""
+        self._coordinator.check_sabbath_mode(self._device)
+        if (temperature := kwargs.get(ATTR_TEMPERATURE)) is None:
+            return
 
-        if (
-                kwargs.get("temperature")
-                >= self._coordinator.data[self._device].temperature
-        ):
-            await self._coordinator.dolphin.turnOnManually(
-                self._coordinator.dolphin._user, kwargs.get("temperature"), self._device
+        data = self._coordinator.data[self._device]
+        if data.temperature is not None and temperature < data.temperature:
+            _LOGGER.warning(
+                "Not heating %s: the target of %s°C is below the water temperature"
+                " of %s°C",
+                self.entity_id,
+                temperature,
+                data.temperature,
             )
-            if self._coordinator.data[self._device].fixedTemperature:
-                await self._coordinator.dolphin.turnOnFixedTemperature(
-                    self._coordinator.dolphin._user,
-                    self._device,
-                    kwargs.get("temperature"),
-                )
-        else:
-            self._coordinator.data[
-                self._device
-            ].targetTemperature = self._coordinator.data[self._device].temperature
+            return
 
-        await self.coordinator.async_request_refresh()
-        self.async_write_ha_state()
+        await self._coordinator.async_send(
+            self._coordinator.dolphin.turnOnManually, temperature, self._device
+        )
+        if data.fixedTemperature:
+            await self._coordinator.async_send(
+                self._coordinator.dolphin.turnOnFixedTemperature,
+                self._device,
+                temperature,
+            )
+
+        await self._coordinator.async_refresh()
 
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
         """Set HVAC mode."""
+        self._coordinator.check_sabbath_mode(self._device)
+        data = self._coordinator.data[self._device]
+        dolphin = self._coordinator.dolphin
+
         if hvac_mode == HVACMode.OFF:
-            if self._coordinator.data[self._device].power:
-                await self._coordinator.dolphin.turnOffManually(
-                    self._coordinator.dolphin._user, self._device
-                )
-                if self._coordinator.data[self._device].fixedTemperature:
-                    await self._coordinator.dolphin.turnOffFixedTemperature(
-                        self._coordinator.dolphin._user, self._device
-                    )
-                    self._coordinator.data[self._device].fixedTemperature = False
-                await self.coordinator.async_refresh()
-                self.async_write_ha_state()
+            if not data.power and not data.fixedTemperature:
+                return
+            await self._coordinator.async_stop_heating(self._device)
+        elif not data.power:
+            await self._coordinator.async_send(
+                dolphin.turnOnManually, self._attr_max_temp, self._device
+            )
+        else:
             return
 
-        # HVACMode.HEAT
-        if not self._coordinator.data[self._device].power:
-            await self._coordinator.dolphin.turnOnManually(
-                self._coordinator.dolphin._user, self._attr_max_temp, self._device
-            )
-            await self.coordinator.async_refresh()
-            self.async_write_ha_state()
+        await self._coordinator.async_refresh()

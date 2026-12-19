@@ -1,15 +1,24 @@
 """Config flow for dolphin integration."""
 
 from __future__ import annotations
+
 import logging
 from typing import Any
+
 import voluptuous as vol
 from homeassistant import config_entries
-from homeassistant.data_entry_flow import FlowResult
+from homeassistant.config_entries import ConfigFlowResult
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.selector import (
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
+)
 
-from .API.dolphin import Dolphin, User
-from .const import CONF_USERNAME, CONF_PASSWORD, DOMAIN
+from .API.dolphin import Dolphin
+from .API.exceptions import DolphinAuthError, DolphinError
+from .API.models import User
+from .const import CONF_PASSWORD, CONF_USERNAME, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -18,57 +27,44 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Handle a config flow for dolphin."""
 
     VERSION = 1
-    CONNECTION_CLASS = config_entries.CONN_CLASS_CLOUD_POLL
-
-    def __init__(self):
-        """Initialize."""
-        self._errors = {}
 
     async def async_step_user(
-        self, user_input: dict[str, str, Any] | None = None
-    ) -> FlowResult:
-        self._errors = {}
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Ask for the Dolphin login."""
+        errors: dict[str, str] = {}
 
         if user_input is not None:
-            valid = await self._test_credentials(
-                user_input[CONF_USERNAME], user_input[CONF_PASSWORD]
-            )
-            if valid:
+            if not (error := await self._test_credentials(user_input)):
                 return self.async_create_entry(title=DOMAIN, data=user_input)
-            else:
-                self._errors["base"] = "auth"
+            errors["base"] = error
 
-            return await self._show_config_form(user_input)
-
-        return await self._show_config_form(user_input)
-
-    async def _show_config_form(self, user_input):
-        if user_input is None:
-            user_input = {}
+        # Keep the user name after an error, but never send the password back.
+        username = (user_input or {}).get(CONF_USERNAME, vol.UNDEFINED)
         return self.async_show_form(
             step_id="user",
-            data_schema=vol.Schema(
+            # Home Assistant replaces voluptuous with a compatible library at runtime.
+            data_schema=vol.Schema(  # type: ignore[arg-type]
                 {
-                    vol.Required(
-                        CONF_USERNAME,
-                        default=user_input.get(CONF_USERNAME, vol.UNDEFINED),
-                    ): str,
-                    vol.Required(
-                        CONF_PASSWORD,
-                        default=user_input.get(CONF_PASSWORD, vol.UNDEFINED),
-                    ): str,
+                    vol.Required(CONF_USERNAME, default=username): str,
+                    vol.Required(CONF_PASSWORD): TextSelector(
+                        TextSelectorConfig(type=TextSelectorType.PASSWORD)
+                    ),
                 }
             ),
-            errors=self._errors,
+            errors=errors,
         )
 
-    async def _test_credentials(self, username, password) -> bool:
-
-        session = async_get_clientsession(self.hass)
-        dolphin = Dolphin(session)
-        user = User
-        user.email = username
-        user = await dolphin.getAPIKey(user, password)
-        if user.api != "failed":
-            return True
-        return False
+    async def _test_credentials(self, user_input: dict[str, Any]) -> str | None:
+        """Return an error key when the login doesn't work."""
+        dolphin = Dolphin(async_get_clientsession(self.hass))
+        try:
+            await dolphin.getAPIKey(
+                User(user_input[CONF_USERNAME]), user_input[CONF_PASSWORD]
+            )
+        except DolphinAuthError:
+            return "auth"
+        except DolphinError as err:
+            _LOGGER.warning("Could not check the Dolphin login: %s", err)
+            return "cannot_connect"
+        return None

@@ -5,6 +5,6 @@
   "documentation": "https://github.com/0xAlon/dolphin",
   "issue_tracker": "https://github.com/0xAlon/dolphin/issues",
   "codeowners": ["@0xAlon"],
-  "version": "1.0.3-rc1",
+  "version": "1.0.3-rc2",
   "iot_class": "cloud_polling"
 }

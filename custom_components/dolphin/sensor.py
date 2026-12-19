@@ -1,5 +1,8 @@
+"""Sensor platform for the Dolphin integration."""
+
 import logging
-from typing import Callable, List
+from datetime import datetime, timedelta
+
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
@@ -7,14 +10,14 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import UnitOfElectricCurrent
-from homeassistant.helpers.entity import Entity
-import homeassistant.core
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity import DeviceInfo, Entity
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.util import dt as dt_util
+
+from .const import DOMAIN, object_id, unique_id
 from .coordinator import UpdateCoordinator
-from homeassistant.helpers.entity import DeviceInfo, async_generate_entity_id
-from .const import (
-    DOMAIN,
-)
+from .entity import DolphinEntity
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -22,45 +25,39 @@ PARALLEL_UPDATES = 1
 
 
 async def async_setup_entry(
-    hass: homeassistant.core.HomeAssistant,
+    hass: HomeAssistant,
     entry: ConfigEntry,
-    async_add_entities: Callable[[List[Entity], bool], None],
+    async_add_entities: AddEntitiesCallback,
 ) -> None:
     coordinator: UpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
-    switches = []
+    entities: list[Entity] = []
 
-    for device in coordinator.data.keys():
-        if (
-            await coordinator.dolphin.isEnergyMeter(coordinator.dolphin._user, device)
-            == "1"
-        ):
-            switches.append(
+    for device in coordinator.data:
+        if device in coordinator.energy_meters:
+            entities.append(
                 PowerSensor(hass=hass, coordinator=coordinator, device=device)
             )
-        switches.append(
+        entities.append(
             EstimatedTimeSensor(hass=hass, coordinator=coordinator, device=device)
         )
 
-    async_add_entities(switches)
+    async_add_entities(entities)
 
 
-class PowerSensor(CoordinatorEntity, SensorEntity):
+class PowerSensor(DolphinEntity, SensorEntity):
+    """Sensor for the electric current."""
+
     _attr_device_class = SensorDeviceClass.CURRENT
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_native_unit_of_measurement = UnitOfElectricCurrent.AMPERE
 
     def __init__(self, hass, coordinator, device):
-        CoordinatorEntity.__init__(self, coordinator)
+        super().__init__(coordinator)
         self._hass = hass
         self._device = device
         self._coordinator = coordinator
-        self.entity_id = async_generate_entity_id(
-            DOMAIN + ".{}", f"{device}_electric_current", hass=hass
-        )
-
-    @property
-    def unique_id(self):
-        return self.entity_id
+        self._attr_unique_id = unique_id(device, "electric_current")
+        self.entity_id = f"sensor.{object_id(device, 'electric_current')}"
 
     @property
     def name(self):
@@ -77,27 +74,38 @@ class PowerSensor(CoordinatorEntity, SensorEntity):
     @property
     def device_info(self) -> DeviceInfo:
         """Return the device info."""
-        return DeviceInfo(
-            identifiers={(DOMAIN, self._device)},
-            name=self.name,
-        )
+        return self._coordinator.device_info(self._device)
 
 
-class EstimatedTimeSensor(CoordinatorEntity, SensorEntity):
+def as_timestamp(clock: str | None) -> datetime | None:
+    """Return the moment closest to now with this local time.
+
+    The API sends "04:38" without a date. Heating never takes half a day, so the
+    closest one is right, also around midnight or when heating takes longer.
+    """
+    if clock is None or (time := dt_util.parse_time(clock)) is None:
+        return None
+    now = dt_util.now()
+    moment = datetime.combine(now.date(), time, now.tzinfo)
+    if moment - now > timedelta(hours=12):
+        return moment - timedelta(days=1)
+    if now - moment > timedelta(hours=12):
+        return moment + timedelta(days=1)
+    return moment
+
+
+class EstimatedTimeSensor(DolphinEntity, SensorEntity):
     """Sensor for estimated target time."""
 
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
     def __init__(self, hass, coordinator, device):
-        CoordinatorEntity.__init__(self, coordinator)
+        super().__init__(coordinator)
         self._hass = hass
         self._device = device
         self._coordinator = coordinator
-        self.entity_id = async_generate_entity_id(
-            DOMAIN + ".{}", f"{device}_estimated_target_time", hass=hass
-        )
-
-    @property
-    def unique_id(self):
-        return self.entity_id
+        self._attr_unique_id = unique_id(device, "estimated_target_time")
+        self.entity_id = f"sensor.{object_id(device, 'estimated_target_time')}"
 
     @property
     def name(self):
@@ -109,19 +117,11 @@ class EstimatedTimeSensor(CoordinatorEntity, SensorEntity):
 
     @property
     def native_value(self):
-        return self._coordinator.data[self._device].estimatedTargetTime
-
-    @property
-    def available(self):
-        """Return availability."""
-        return (
-            self._coordinator.data[self._device].power
-            and self._coordinator.data[self._device].estimatedTargetTime is not None
-        )
+        """Return the estimated time, or unknown when the boiler is not heating."""
+        data = self._coordinator.data[self._device]
+        return as_timestamp(data.estimatedTargetTime) if data.power else None
 
     @property
     def device_info(self) -> DeviceInfo:
         """Return the device info."""
-        return DeviceInfo(
-            identifiers={(DOMAIN, self._device)},
-        )
+        return self._coordinator.device_info(self._device)

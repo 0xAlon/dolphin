@@ -1,0 +1,29 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Dolphin",
+        "description": "Enter the login you use in the Dolphin app.",
+        "data": {
+          "Username": "User name",
+          "Password": "Password"
+        }
+      }
+    },
+    "error": {
+      "auth": "The user name or password is incorrect.",
+      "cannot_connect": "Could not connect to Dolphin. Try again in a moment."
+    }
+  },
+  "exceptions": {
+    "sabbath_mode": {
+      "message": "The boiler is in Sabbath mode. Turn off Sabbath mode to control it."
+    },
+    "fixed_temperature": {
+      "message": "Fixed temperature is on. Turn it off before you choose a number of showers."
+    },
+    "command_failed": {
+      "message": "The command to Dolphin failed. Check the boiler and try again. Reason: {error}"
+    }
+  }
+}

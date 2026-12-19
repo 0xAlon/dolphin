@@ -47,6 +47,7 @@ A device is created for each dolphin unit. Each device contains:
 
 - `Climate sensor`
 - `Electric current sensor (on supported devices)`
+- `Estimated target time sensor`
 - `Fixed temperature switch`
 - `Sabbath mode switch`
 - `Shower switches`
