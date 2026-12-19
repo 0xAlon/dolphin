@@ -2,9 +2,11 @@
 
 import logging
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 
-from .const import CONF_USERNAME, DOMAIN, PLATFORMS
+from .const import CLIMATE_GUIDE_URL, CONF_USERNAME, DOMAIN, PLATFORMS
 from .coordinator import DolphinConfigEntry, DolphinCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -16,7 +18,39 @@ async def async_setup_entry(hass: HomeAssistant, entry: DolphinConfigEntry) -> b
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    _async_update_climate_issue(hass, entry)
     return True
+
+
+@callback
+def _async_update_climate_issue(hass: HomeAssistant, entry: DolphinConfigEntry) -> None:
+    """Tell users of the deprecated climate entity about its replacement."""
+    issue_id = f"climate_deprecated_{entry.entry_id}"
+    entities = [
+        item.entity_id
+        for item in er.async_entries_for_config_entry(
+            er.async_get(hass), entry.entry_id
+        )
+        if item.domain == "climate" and not item.disabled
+    ]
+    if not entities:
+        ir.async_delete_issue(hass, DOMAIN, issue_id)
+        return
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        issue_id,
+        is_fixable=False,
+        learn_more_url=CLIMATE_GUIDE_URL,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="climate_deprecated",
+        translation_placeholders={"entities": ", ".join(entities)},
+    )
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: DolphinConfigEntry) -> None:
+    """Remove the notice together with the account."""
+    ir.async_delete_issue(hass, DOMAIN, f"climate_deprecated_{entry.entry_id}")
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: DolphinConfigEntry) -> bool:

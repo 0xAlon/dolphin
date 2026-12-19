@@ -7,6 +7,9 @@ from homeassistant.const import Platform
 from homeassistant.util import slugify
 
 DOMAIN: Final = "dolphin"
+CLIMATE_GUIDE_URL: Final = (
+    "https://github.com/0xAlon/dolphin#moving-from-climate-to-water-heater"
+)
 # These are stored in existing config entries, so they can't be changed.
 CONF_USERNAME: Final = "Username"
 CONF_PASSWORD: Final = "Password"

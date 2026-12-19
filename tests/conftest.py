@@ -12,6 +12,7 @@ from dolphin_boiler_api import (
     DolphinResponseError,
 )
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 # Imported here so that Home Assistant finds this package, not its own test package.
@@ -163,6 +164,13 @@ def entry(hass: HomeAssistant) -> MockConfigEntry:
         data={"Username": EMAIL, "Password": PASSWORD},
     )
     config_entry.add_to_hass(hass)
+    er.async_get(hass).async_get_or_create(
+        "climate",
+        "dolphin",
+        f"climate.{DEVICE.lower()}",
+        suggested_object_id="home_boiler",
+        config_entry=config_entry,
+    )
     return config_entry
 
 

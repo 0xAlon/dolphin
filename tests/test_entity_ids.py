@@ -74,6 +74,8 @@ async def test_update_from_1_0_2(
         "climate.ab12 cd": "climate.dud",
     }
     registry = er.async_get(hass)
+    # The fixture has already added this one.
+    registry.async_update_entity("climate.home_boiler", new_entity_id="climate.dud")
     for unique_id, entity_id in existing.items():
         domain, suggested = entity_id.split(".")
         registry.async_get_or_create(

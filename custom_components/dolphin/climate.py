@@ -30,8 +30,13 @@ async def async_setup_entry(
 
 
 class DolphinClimate(DolphinTemperatureEntity, ClimateEntity):
-    """A boiler as climate entity, the way it was in version 1."""
+    """A boiler as climate entity, the way it was in version 1.
 
+    Deprecated: the water heater entity replaces it. Only installations that already
+    have this entity still get it enabled.
+    """
+
+    _attr_entity_registry_enabled_default = False
     _attr_hvac_modes = [HVACMode.HEAT, HVACMode.OFF]  # noqa: RUF012
     _attr_supported_features = (
         ClimateEntityFeature.TARGET_TEMPERATURE

@@ -9,6 +9,7 @@ from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_fire_time_changed,
@@ -203,14 +204,14 @@ async def test_removed_boiler(
     api.devices[EMAIL].insert(0, {"deviceName": "EF34", "nickname": "Old"})
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    assert hass.states.get("climate.old").state == "off"
+    assert hass.states.get("water_heater.old").state == "off"
 
     del api.devices[EMAIL][0]
     api.state["Temperature"] = 47
     for _ in range(3):
         await poll(hass, freezer)
     assert hass.states.get(CLIMATE).attributes["current_temperature"] == 47
-    assert hass.states.get("climate.old").state == "unavailable"
+    assert hass.states.get("water_heater.old").state == "unavailable"
     assert api.count("getAPIkey") == 2
 
 
@@ -236,7 +237,7 @@ async def test_offline_boiler(
         await poll(hass, freezer)
     assert hass.states.get(CLIMATE).state == "off"
     for entity_id in (
-        "climate.second",
+        "water_heater.second",
         "switch.ef34_sabbath_mode",
         "switch.ef34_drop1",
         "sensor.ef34_estimated_target_time",
@@ -246,7 +247,7 @@ async def test_offline_boiler(
 
     api.offline = set()
     await poll(hass, freezer)
-    assert hass.states.get("climate.second").state == "off"
+    assert hass.states.get("water_heater.second").state == "off"
     assert hass.states.get("switch.ef34_sabbath_mode").state == "off"
     assert caplog.text.count("Boiler EF34 is online again") == 1
 
@@ -267,7 +268,7 @@ async def test_two_accounts(
     second.add_to_hass(hass)
     assert await hass.config_entries.async_setup(second.entry_id)
     await hass.async_block_till_done()
-    assert hass.states.get("climate.dolphin").state == "off"
+    assert hass.states.get("water_heater.dolphin").state == "off"
 
     api.requests.clear()
     await poll(hass, freezer)
@@ -320,3 +321,45 @@ async def test_energy_meter_wrong_answer(
     await hass.async_block_till_done()
     assert hass.states.get(CLIMATE).state == "off"
     assert (hass.states.get(CURRENT) is not None) is known
+
+
+async def test_climate_is_deprecated(
+    hass: HomeAssistant, loaded: MockConfigEntry
+) -> None:
+    """Users of the climate entity get a notice until they disable it."""
+    issues = ir.async_get(hass).issues
+    key = ("dolphin", f"climate_deprecated_{loaded.entry_id}")
+    assert issues[key].translation_placeholders == {"entities": CLIMATE}
+    assert hass.states.get(CLIMATE).state == "off"
+
+    er.async_get(hass).async_update_entity(
+        CLIMATE, disabled_by=er.RegistryEntryDisabler.USER
+    )
+    assert await hass.config_entries.async_reload(loaded.entry_id)
+    await hass.async_block_till_done()
+    assert key not in issues
+    assert hass.states.get(CLIMATE) is None
+    assert hass.states.get("water_heater.home_boiler").state == "off"
+
+
+async def test_notice_is_removed_with_the_account(
+    hass: HomeAssistant, loaded: MockConfigEntry
+) -> None:
+    """Nothing is left after removing the account."""
+    assert await hass.config_entries.async_remove(loaded.entry_id)
+    assert not [key for key in ir.async_get(hass).issues if key[0] == "dolphin"]
+
+
+async def test_new_installation_has_no_climate(
+    hass: HomeAssistant, api: FakeDolphin
+) -> None:
+    """New users only get the water heater, and no notice."""
+    new = MockConfigEntry(
+        domain="dolphin", data={"Username": EMAIL, "Password": PASSWORD}
+    )
+    new.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(new.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get("water_heater.home_boiler").state == "off"
+    assert hass.states.async_all("climate") == []
+    assert not [key for key in ir.async_get(hass).issues if key[0] == "dolphin"]

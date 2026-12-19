@@ -141,5 +141,11 @@
     "update_failed": {
       "message": "Could not update from Dolphin: {error}"
     }
+  },
+  "issues": {
+    "climate_deprecated": {
+      "title": "The Dolphin climate entity is deprecated",
+      "description": "The water heater entity replaces {entities}, which will be removed in version 3.0.0.\n\n1. Use the water heater entity in your dashboards, automations and voice assistants.\n2. Disable the climate entity.\n3. Reload the Dolphin integration. This notice then disappears.\n\nYou can ignore this notice if you want to do it later."
+    }
   }
 }

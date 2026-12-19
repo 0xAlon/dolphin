@@ -8,12 +8,18 @@ Requires Home Assistant 2025.3 or newer.
 
 ### New
 
-- **Water heater** entity, which is the right type for a boiler. It works next to the
-  climate entity, which stays for existing dashboards and automations. Both control the
-  same boiler.
+- **Water heater** entity, which is the right type for a boiler. It replaces the climate
+  entity.
 - When Dolphin rejects the password, Home Assistant asks for the new one. You can also
   change it yourself with **Reconfigure**.
 - The same account can't be added twice.
+
+### Deprecated
+
+- The **climate** entity. It keeps working in all 2.x versions and will be removed in
+  3.0.0. If you use it, a notice in **Settings > Repairs** explains what to do. On new
+  installations it is disabled. See
+  [Moving from climate to water heater](README.md#moving-from-climate-to-water-heater).
 
 ### Changed
 
