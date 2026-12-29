@@ -23,9 +23,9 @@ Every boiler on your Dolphin account becomes a device with these entities:
 | **Climate** (deprecated) | The old entity for the same boiler. It will be removed in 3.0.0. |
 | **1 Shower** to **6 Showers** | Heats the water for that number of showers. During heating, it changes the target. |
 | **Fixed temperature** | Keeps the water at the last target temperature |
-| **Sabbath mode** | Stops the heating, and blocks the other controls until you turn it off |
+| **Sabbath mode** | Enable the Sabbath mode, and blocks the other controls until you turn it off |
 | **Estimated target time** | When the water will reach the target |
-| **Electric current** | Only for boilers that measure it |
+| **Electric current** | *Only for boilers that measure it |
 
 A shower switch is unavailable if Dolphin sends no temperature for that number of showers.
 
