@@ -140,6 +140,9 @@
     },
     "update_failed": {
       "message": "Could not update from Dolphin: {error}"
+    },
+    "target_out_of_range": {
+      "message": "The target of {target} °C is not possible. Choose {min} to {max} °C."
     }
   },
   "issues": {

@@ -398,6 +398,7 @@ async def test_sabbath(
         ("set_temperature", CLIMATE, {"temperature": 55}),
         ("turn_on", WATER_HEATER, {}),
         ("turn_off", WATER_HEATER, {}),
+        ("set_operation_mode", WATER_HEATER, {"operation_mode": "electric"}),
         ("set_temperature", WATER_HEATER, {"temperature": 55}),
         ("turn_on", SHOWER_2, {}),
         ("turn_off", SHOWER_2, {}),
@@ -579,6 +580,38 @@ async def test_water_heater(
         ("turnOffManually", None),
         ("turnOnManually", 71),
     ]
+
+
+async def test_water_heater_modes(
+    hass: HomeAssistant, api: FakeDolphin, loaded: MockConfigEntry
+) -> None:
+    """The modes turn the boiler on and off in the user interface."""
+    attributes = hass.states.get(WATER_HEATER).attributes
+    assert set(attributes["operation_list"]) == {"electric", "off"}
+    for mode, commands in (
+        ("off", []),
+        ("electric", [("turnOnManually", 71)]),
+        ("electric", [("turnOnManually", 71)]),
+        ("off", [("turnOnManually", 71), ("turnOffManually", None)]),
+    ):
+        await call(hass, "set_operation_mode", WATER_HEATER, operation_mode=mode)
+        assert state(hass, WATER_HEATER) == mode
+        assert api.commands == commands
+
+
+@pytest.mark.parametrize("entity_id", [CLIMATE, WATER_HEATER])
+async def test_lowest_target(
+    hass: HomeAssistant, api: FakeDolphin, loaded: MockConfigEntry, entity_id: str
+) -> None:
+    """Dolphin heats to the maximum when the target is too low."""
+    assert hass.states.get(entity_id).attributes["min_temp"] == 30
+    with pytest.raises(ServiceValidationError):
+        await call(hass, "set_temperature", entity_id, temperature=29)
+    with pytest.raises(ServiceValidationError):
+        await call(hass, "set_temperature", entity_id, temperature=72)
+    assert api.commands == []
+    await call(hass, "set_temperature", entity_id, temperature=30)
+    assert api.commands == [("turnOnManually", 30)]
 
 
 async def test_idle_attributes(hass: HomeAssistant, loaded: MockConfigEntry) -> None:

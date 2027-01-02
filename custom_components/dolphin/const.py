@@ -23,7 +23,8 @@ PLATFORMS: Final = [
 ]
 
 MAX_SHOWERS: Final = 6
-MIN_TEMPERATURE: Final = 20
+# Dolphin accepts lower targets, but then heats to the maximum instead.
+MIN_TEMPERATURE: Final = 30
 MAX_TEMPERATURE: Final = 71
 
 

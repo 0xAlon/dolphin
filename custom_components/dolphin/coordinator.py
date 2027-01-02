@@ -33,6 +33,7 @@ from .const import (
     DOMAIN,
     MAX_SHOWERS,
     MAX_TEMPERATURE,
+    MIN_TEMPERATURE,
     UPDATE_INTERVAL,
     unique_id,
 )
@@ -239,6 +240,14 @@ class DolphinCoordinator(DataUpdateCoordinator[dict[str, Boiler]]):
     async def async_set_temperature(self, device_id: str, temperature: float) -> None:
         """Heat the water to a temperature."""
         self._check_sabbath_mode(device_id)
+        # Home Assistant doesn't check the limits of water heaters.
+        if not MIN_TEMPERATURE <= temperature <= MAX_TEMPERATURE:
+            raise _not_possible(
+                "target_out_of_range",
+                target=f"{temperature:g}",
+                min=str(MIN_TEMPERATURE),
+                max=str(MAX_TEMPERATURE),
+            )
         self._check_target(device_id, temperature)
         fixed = self.data[device_id].status.fixed_temperature
         await self._async_heat(device_id, temperature)

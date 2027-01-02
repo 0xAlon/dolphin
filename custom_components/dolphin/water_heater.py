@@ -32,8 +32,12 @@ async def async_setup_entry(
 class DolphinWaterHeater(DolphinTemperatureEntity, WaterHeaterEntity):
     """A boiler as water heater."""
 
+    _attr_operation_list = [STATE_ELECTRIC, STATE_OFF]  # noqa: RUF012
     _attr_supported_features = (
-        WaterHeaterEntityFeature.TARGET_TEMPERATURE | WaterHeaterEntityFeature.ON_OFF
+        WaterHeaterEntityFeature.TARGET_TEMPERATURE
+        | WaterHeaterEntityFeature.ON_OFF
+        # Home Assistant has no on/off button for water heaters, but shows the modes.
+        | WaterHeaterEntityFeature.OPERATION_MODE
     )
 
     def __init__(self, coordinator: DolphinCoordinator, device_id: str) -> None:
@@ -53,6 +57,13 @@ class DolphinWaterHeater(DolphinTemperatureEntity, WaterHeaterEntity):
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Stop heating."""
         await self.coordinator.async_turn_off(self.device_id)
+
+    async def async_set_operation_mode(self, operation_mode: str) -> None:
+        """Start or stop heating."""
+        if operation_mode == STATE_OFF:
+            await self.async_turn_off()
+        else:
+            await self.async_turn_on()
 
     async def async_set_temperature(self, **kwargs: Any) -> None:
         """Heat to a temperature."""

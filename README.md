@@ -1,6 +1,6 @@
 # Dolphin for Home Assistant
 
-[![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
+[![Marketplace](https://img.shields.io/badge/Home%20Assistant-Marketplace-41BDF5.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=0xAlon&repository=dolphin&category=integration)
 [![Latest release](https://img.shields.io/github/v/release/0xAlon/dolphin)](https://github.com/0xAlon/dolphin/releases/latest)
 [![Tests](https://github.com/0xAlon/dolphin/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/0xAlon/dolphin/actions/workflows/tests.yml)
 
@@ -19,31 +19,55 @@ Every boiler on your Dolphin account becomes a device with these entities:
 
 | Entity | What it does |
 |---|---|
-| **Water heater** (2.0.0 and newer) | Shows the water temperature, and turns heating on or off with a target from 20 to 71 °C |
+| **Water heater** | Shows the water temperature, and turns heating on or off with a target from 30 to 71 °C |
 | **Climate** (deprecated) | The old entity for the same boiler. It will be removed in 3.0.0. |
 | **1 Shower** to **6 Showers** | Heats the water for that number of showers. During heating, it changes the target. |
 | **Fixed temperature** | Keeps the water at the last target temperature |
-| **Sabbath mode** | Stops the heating, and blocks the other controls until you turn it off |
+| **Sabbath mode** | Turns on Sabbath mode, and blocks the other controls until you turn it off |
 | **Estimated target time** | When the water will reach the target |
 | **Electric current** | Only for boilers that measure it |
 
 A shower switch is unavailable if Dolphin sends no temperature for that number of showers.
 
+## How it looks
+
+### Water heater
+
+Use **Mode** to turn the heating on (**Electric**) or **Off**. While it is on, choose the target temperature on the dial.
+
+| On | Off |
+|:---:|:---:|
+| <img src="https://raw.githubusercontent.com/0xAlon/dolphin/main/images/water-heater-on.png" width="330" alt="Water heater on, heating from 18 to 71 °C, with mode Electric"> | <img src="https://raw.githubusercontent.com/0xAlon/dolphin/main/images/water-heater-off.png" width="330" alt="Water heater off, with the water at 19 °C"> |
+
+### All controls
+
+The shower switch that matches the target temperature is on too.
+
+| On | Off |
+|:---:|:---:|
+| <img src="https://raw.githubusercontent.com/0xAlon/dolphin/main/images/controls-on.png" width="300" alt="Boiler controls while heating to 71 °C, with 4 Showers on"> | <img src="https://raw.githubusercontent.com/0xAlon/dolphin/main/images/controls-off.png" width="300" alt="Boiler controls with everything off"> |
+
 ## Requirements
 
 - A Dolphin account with at least one boiler
-- Home Assistant 2025.3 or newer (2024.11 for version 1.0.3)
+- Home Assistant 2025.3 or newer
 
 ## Installation
 
-### HACS
+### Marketplace
 
-1. Install [HACS](https://hacs.xyz/), if you don't have it yet.
-2. Open the repository in HACS and select **Download**:
+The Marketplace is part of Home Assistant 2026.11 and newer.
 
-   [![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=0xAlon&repository=dolphin&category=integration)
+1. Open Dolphin in the Marketplace:
 
-3. Restart Home Assistant.
+   [![Open in the Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=0xAlon&repository=dolphin&category=integration)
+
+   Or go to **Settings > Marketplace** and search for "Dolphin Boiler".
+
+2. Select **Install**, check the version, and select **Install** again.
+3. If Home Assistant asks you to restart, do so.
+
+**Home Assistant 2026.10 or older:** install [HACS](https://hacs.xyz/), search for "dolphin", select **Download**, and restart Home Assistant.
 
 ### Manual
 
@@ -62,7 +86,7 @@ Or go to **Settings > Devices & services > Add integration** and search for "Dol
 | User name | The user name of your Dolphin account |
 | Password | The password you use in the Dolphin app |
 
-To change the password later, open the integration's menu and select **Reconfigure** (2.0.0 and newer).
+To change the password later, open the integration's menu and select **Reconfigure**.
 
 ## Moving from climate to water heater
 
@@ -111,5 +135,5 @@ Still a problem? Open an [issue](https://github.com/0xAlon/dolphin/issues) with 
 
 1. Go to **Settings > Devices & services > Dolphin**.
 2. Open the menu and select **Delete**.
-3. Remove Dolphin in HACS, or delete the `custom_components/dolphin` folder.
+3. Uninstall Dolphin in the Marketplace (or HACS), or delete the `custom_components/dolphin` folder.
 4. Restart Home Assistant.
